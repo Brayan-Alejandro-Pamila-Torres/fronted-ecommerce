@@ -1,0 +1,123 @@
+// js/login.js
+
+document.addEventListener('DOMContentLoaded', () => {
+  // 1. Declaramos todas las referencias al inicio para evitar errores
+  const form = document.getElementById('loginForm');
+  const btnCambiarPass = document.getElementById('btnCambiarPass');
+  const btnRegistrar = document.getElementById('btnRegistrar');
+  const btnSuscripcion = document.getElementById('btnSuscripcion'); // <--- AGREGADO AQUÍ
+
+  // Si no existe el formulario en esta página, detenemos el script para evitar errores
+  if (!form) return;
+
+  // Lógica del Login
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const correo = document.getElementById('correo').value.trim();
+    const password = document.getElementById('password').value.trim();
+
+    if (!correo || !password) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Campos incompletos',
+        text: 'Debes llenar correo y contraseña.'
+      });
+      return;
+    }
+
+    // Obtener respuesta del CAPTCHA
+    const captcha = grecaptcha.getResponse();
+
+    if (!captcha) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Captcha requerido',
+        text: 'Por favor confirma que no eres un robot.'
+      });
+      return;
+    }
+
+    try {
+      // Usamos tu URL de Railway
+      const base = window.API_BASE || 'https://backend-ecommerce-production-8c9f.up.railway.app/api';
+
+      const res = await fetch(`${base}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ correo, password, captcha })
+      });
+
+      const data = await res.json();
+
+      if (!res.ok || data.ok === false) {
+        Swal.fire({
+          icon: 'error',
+          title: 'Credenciales incorrectas',
+          text: data.message || 'Correo o contraseña inválidos.'
+        });
+        return;
+      }
+
+      const token = data.token;
+      const expiresIn = data.expiresIn || 60;
+      const user = data.user || {
+        nombre: data.nombre,
+        correo: data.correo,
+        rol: data.rol
+      };
+
+      if (window.guardarSesionJWT) {
+        window.guardarSesionJWT(token, expiresIn, user);
+      } else {
+        if (user.nombre) localStorage.setItem('currentUserName', user.nombre);
+        if (user.correo) localStorage.setItem('currentUserEmail', user.correo);
+        if (user.rol)    localStorage.setItem('currentUserRol', user.rol);
+      }
+
+      Swal.fire({
+        icon: 'success',
+        title: 'Bienvenido',
+        text: 'Inicio de sesión exitoso.',
+        timer: 1500,
+        showConfirmButton: false
+      }).then(() => {
+        window.location.href = 'index.html';
+      });
+
+    } catch (error) {
+      console.error('Error en login:', error);
+      Swal.fire({
+        icon: 'error',
+        title: 'Servidor apagado',
+        text: 'No se pudo conectar al backend.'
+      });
+    }
+  });
+
+  // Botón "Recuperar contraseña"
+  if (btnCambiarPass) {
+    btnCambiarPass.addEventListener('click', () => {
+      window.location.href = "cambiar.html";
+    });
+  }
+
+  // Botón "Registrar"
+  if (btnRegistrar) {
+    btnRegistrar.addEventListener('click', () => {
+      window.location.href = 'registrar.html';
+    });
+  }
+
+  // Botón "Suscripción" (CORREGIDO: Ahora está dentro del scope correcto)
+  if (btnSuscripcion) {
+    btnSuscripcion.addEventListener('click', () => {
+      Swal.fire({
+        icon: "success",
+        title: "Gracias por suscribirte a SNEAKERCLON5G",
+        confirmButtonText: "Aceptar"
+      });
+    });
+  }
+
+}); // <--- Fin del DOMContentLoaded
